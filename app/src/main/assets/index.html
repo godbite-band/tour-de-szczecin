@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="pl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Godbite • Tour de Szczecin</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+body{margin:0;overflow:hidden;background:#100e1e;color:white;font:700 14px monospace}
+main{
+ --w:calc(var(--vw,100vw) - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+ --h:calc(var(--vh,100vh) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));
+ position:absolute;top:env(safe-area-inset-top,0px);left:env(safe-area-inset-left,0px);
+ width:var(--w);height:var(--h);display:grid;place-items:center
+}
+canvas{width:min(var(--w),var(--h) * 16 / 9);height:min(var(--h),var(--w) * 9 / 16);image-rendering:pixelated}
+#pad{display:none;position:absolute;inset:0;--u:clamp(44px,min(var(--h) * .158,var(--w) * .09),108px)}
+.play #pad{display:block}
+#stick,button{position:absolute;border-radius:50%;border:2px solid #fff3c8b8;color:#fff4cd;background:#161327b5;box-shadow:0 2px 0 #120e1d,inset 0 0 0 3px #160f2299;text-shadow:1px 2px #15102a}
+#stick{width:calc(1.95 * var(--u));height:calc(1.95 * var(--u));bottom:5%;left:max(3%,env(safe-area-inset-left));background:#130d2659}
+#stick:before,#stick:after{content:"";position:absolute;background:#fff2c440}
+#stick:before{width:94%;height:26%;top:37%;left:3%}
+#stick:after{height:94%;width:26%;left:37%;top:3%}
+#knob{position:absolute;inset:27%;border:2px solid #ffe6aa;background:#442a4dc9;border-radius:50%;z-index:2;box-shadow:inset 0 -5px #2217378c}
+#actions{position:absolute;bottom:4%;right:max(2.2%,env(safe-area-inset-right));width:calc(3.35 * var(--u));height:calc(2.22 * var(--u))}
+button{display:grid;place-content:center;width:var(--u);height:var(--u);padding:0;font:900 calc(.22 * var(--u)) monospace;cursor:pointer}
+#hit{right:0;bottom:0;width:calc(1.25 * var(--u));height:calc(1.25 * var(--u));font-size:calc(.31 * var(--u));background:#ac2529c2;border-color:#ffc155}
+#jump{bottom:0;right:calc(1.34 * var(--u));background:#214584ba}
+#hit,#jump{font-size:calc(.5 * var(--u));line-height:1}
+#hit small,#jump small{font-size:calc(.17 * var(--u));pointer-events:none}
+#star{right:calc(2 * var(--u));top:-1%;width:calc(1.34 * var(--u));height:calc(1.15 * var(--u));border:0;border-radius:0;background:transparent!important;box-shadow:none}
+#star kbd{position:absolute;top:100%;left:25%}
+#actions kbd{pointer-events:none;color:#ffe299;font:900 clamp(9px,.15 * var(--u),16px)/1.1 monospace;text-shadow:1px 1px 2px #10091b}
+html:not(.phone) #jump{font-size:calc(.39 * var(--u))}
+#horseMask{pointer-events:none;justify-self:center;width:calc(1.34 * var(--u));height:auto;filter:drop-shadow(0 2px 0 #110c22) drop-shadow(0 0 1px #fff3c8)}
+
+#description{white-space:pre-line}
+#star.ready #horseMask{filter:drop-shadow(0 2px 0 #110c22) drop-shadow(0 0 2px #fff498) drop-shadow(0 0 6px #ffad22)}
+#pause{top:3%;right:2.5%;width:calc(.78 * var(--u));height:calc(.78 * var(--u));font-size:calc(.29 * var(--u))}
+button.down{background:#e5a331!important;transform:scale(.92)}
+#rotate{display:none}
+@media (orientation:portrait){#rotate{display:block;position:absolute;top:7%;text-align:center}}
+#dodge{right:0;top:-11%;width:calc(.85 * var(--u));height:calc(.85 * var(--u));background:#453070c7}
+.lefty #pad,.lefty #pad button{transform:scaleX(-1)}
+.lefty #pause{right:auto;left:2.5%}
+.lefty #pad button.down{transform:scaleX(-1) scale(.92)}
+@media(min-aspect-ratio: 19/10){#actions{right:1%}#stick{left:1%}}
+@media(max-aspect-ratio: 3/2){#stick,#actions{bottom:1.5%}}
+#tools{display:none;position:absolute;top:6px;right:6px;gap:6px}
+.title #tools{display:flex}
+.phone #tools{display:flex}
+.phone body:not(.title) #optionsButton,#tools #fullToggle{display:none}
+.phone #tools #fullToggle:not([hidden]){display:grid;width:44px;height:44px;padding:0}
+#fullToggle[aria-pressed=false] .shrink,#fullToggle[aria-pressed=true] .expand{display:none}
+.phone .comic #tools{top:calc(13% + 4px)}
+.phone.has-fullscreen .play #pause{right:56px}
+.phone.has-fullscreen.lefty .play #pause{right:auto;left:56px}
+#tools button,dialog button{position:static;width:auto;height:auto;min-height:36px;border-radius:4px;padding:6px 10px;background:#24132f;color:#ffd061;border-color:#ffc155;font:900 clamp(12px,1.3vw,16px) monospace}
+#tools button:hover,dialog button:hover,dialog button:focus-visible{background:#622538}
+dialog button:focus-visible{outline:2px solid #fff4cd;outline-offset:1px}
+dialog{background:#20142c;color:#fff4cd;border:3px solid #ffc155;box-shadow:0 0 0 4px #160f20,0 6px 0 4px #0f091a;padding:0 16px 14px;width:min(94vw,540px);max-height:90vh;max-height:90dvh;overflow:auto;touch-action:pan-y}
+dialog *{touch-action:pan-y}
+dialog::backdrop{background:#090514da}
+dialog header,#guide footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+dialog header{position:sticky;top:0;background:#20142c;padding:12px 0;z-index:1}
+dialog h2{color:#ffc155;margin:0;font:900 20px monospace}
+#options{width:min(94vw,420px)}
+#options nav{display:grid;gap:7px}
+#options nav button{display:flex;align-items:center;justify-content:space-between;min-height:42px;background:#382344;border-color:#744859;color:#fff4cd;text-align:left}
+#options nav button:hover,#options nav button:focus-visible{background:#622538;border-color:#ffc155}
+#options strong{color:#ffc155}
+#options button[aria-pressed=true] strong{color:#a0f259}
+#options button[aria-pressed=false] strong{color:#dab8c3}
+#options p{font-size:12px;color:#dac6da;margin:12px 0 0;line-height:1.4}
+#options p span{white-space:nowrap}
+#closeOptions{display:block}
+dialog [hidden]{display:none!important}
+
+.phone .shortcut,.phone #inputType{display:none}
+#guide{width:min(94vw,640px)}
+#guide article{display:grid;grid-template-columns:45% 1fr;gap:14px;align-items:center}
+#demo{width:100%;height:auto;background:linear-gradient(#321b42,#542240 81%,#995263 81%,#321b42 84%);border:1px solid #744859}
+#guide h3{margin:0 0 8px;font-size:clamp(16px,3vw,21px)}
+#guide p{margin:8px 0;line-height:1.35}
+#guide kbd{color:#ffd061;font:bold 16px monospace}
+#guide footer{margin-top:10px}
+#position{color:#dac6da}
+#guideTitle{font-size:16px}
+@media(max-height:430px){
+ dialog header{padding:5px 0}
+ #options{width:min(94vw,540px)}
+ #options nav{gap:4px;grid-template-columns:1fr 1fr}
+ #options nav button{min-height:38px;padding:4px 6px;gap:4px}
+ #options p{margin-top:7px}
+ #guide{width:min(96vw,155vh)}
+ #guide article{min-height:48vh}
+ #guide footer{margin-top:4px}
+}
+#library{width:min(94vw,730px)}
+#library article{display:grid;grid-template-columns: min(36vw,51vh,285px) 1fr;gap:3vw;align-items:center}
+#library canvas{width:100%;height:auto;image-rendering:auto;box-shadow:4px 5px #0f091a}
+#library h3{margin:4px 0;color:#ffca56;font:900 clamp(16px,3vw,30px) monospace}
+#library p{font:700 clamp(11px,1.8vw,15px)/1.4 monospace;margin:7px 0;color:#eddde1}
+#library #found{color:#8bf2cc}
+#recordLinks{display:flex;flex-wrap:wrap;gap:8px}
+#library a{background:#8bf2cc;color:#160f20;text-decoration:none;padding:10px 8px;font:900 clamp(12px,1.8vw,15px) monospace;box-shadow:3px 4px #0d0817}
+#library a:hover,#library a:focus-visible{background:#ffca56}
+@media(max-width:500px){#library article{grid-template-columns:1fr}#library canvas{width:min(44vw,24vh);justify-self:center}}
+#library footer{display:flex;gap:6px;justify-content:center;margin-top:12px}
+#library footer button{flex:1;padding:3px;min-height:33px;color:#dac6da;border-color:#78536b}
+#library button[aria-pressed=true]{color:#1d1029;background:#ffca56;border-color:#ffe486}
+</style>
+<main><canvas width="1728" height="972" aria-label="Godbite – Tour de Szczecin"></canvas>
+<div id="pad"><div id="stick"><div id="knob"></div></div>
+<div id="actions">
+<button id="dodge">UNIK<kbd class="shortcut">(ALT)</kbd></button>
+<button id="hit">A<small>ATAK</small><kbd class="shortcut">(CTRL)</kbd></button>
+<button id="jump">J<small>SKOK</small><kbd class="shortcut">(SPACE)</kbd></button>
+<button id="star" aria-label="Ryk"><canvas id="horseMask" width="28" height="24" aria-hidden="true"></canvas><kbd class="shortcut">(Z)</kbd></button>
+</div>
+<button id="pause" aria-label="Pauza">Ⅱ</button></div>
+<div id="rotate">OBRÓĆ TELEFON POZIOMO</div>
+<div id="tools">
+<button id="optionsButton" aria-haspopup="dialog"><span>OPCJE<span class="shortcut"> [O]</span></span></button>
+<button id="fullToggle" hidden aria-label="Pełny ekran" aria-pressed="false">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true">
+<path class="expand" d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15"/>
+<path class="shrink" d="M3 9H9V3 M15 3V9H21 M21 15H15V21 M9 21V15H3"/>
+</svg>
+</button>
+</div>
+<dialog id="options" aria-labelledby="optionsTitle">
+<header><h2 id="optionsTitle">OPCJE</h2><button id="closeOptions">WRÓĆ<span class="shortcut"> [ESC]</span></button></header>
+<nav aria-label="Ustawienia gry">
+<button id="listen" aria-haspopup="dialog">POSŁUCHAJ GODBITE <strong>›</strong></button>
+<button id="keysHelp" aria-haspopup="dialog"><span>STEROWANIE<span class="shortcut"> [H]</span></span><strong>›</strong></button>
+<button id="music"><span>MUZYKA<span class="shortcut"> [M]</span></span><strong></strong></button>
+<button id="effects"><span>EFEKTY<span class="shortcut"> [E]</span></span><strong></strong></button>
+<button id="handedness">PRZYCISKI ATAKU <strong></strong></button>
+<button id="vibration">WIBRACJE <strong></strong></button>
+<button id="hitboxes">POKAŻ HITBOXY <strong></strong></button>
+<button id="fullGame" hidden>PEŁNY EKRAN</button>
+<button id="leaveGame" hidden>MENU GŁÓWNE<span class="shortcut">[Q]</span></button>
+</nav>
+<p>Hitboxy &nbsp; <span style="color:#42eaff">■ gracz</span> &nbsp; <span style="color:#ff737f">■ wrogowie</span> &nbsp; <span style="color:#ffd449">■ pułapki</span></p>
+</dialog>
+<dialog id="library" aria-labelledby="libTitle">
+<header><h2 id="libTitle">POSŁUCHAJ GODBITE</h2><button id="shelve">WRÓĆ</button></header>
+<article><canvas id="cover" width="320" height="320" aria-label="Okładka"></canvas>
+<div aria-live="polite"><p id="release"></p><h3 id="discName"></h3><p id="found"></p>
+<div id="recordLinks"></div></div></article>
+<footer aria-label="Wydawnictwa"></footer></dialog>
+<dialog id="guide" aria-labelledby="guideTitle">
+<header><h2 id="guideTitle">STEROWANIE</h2><button id="closeGuide">WRÓĆ</button></header>
+<article>
+<canvas id="demo" width="720" height="420" aria-hidden="true"></canvas>
+<div aria-live="polite"><h3 id="moveTitle"></h3><kbd id="command"></kbd><p id="description"></p></div>
+</article>
+<footer><button id="prevMove" aria-label="Poprzedni ruch">◀</button><span id="position"></span>
+<button id="inputType"></button><button id="nextMove" aria-label="Następny ruch">▶</button></footer>
+</dialog></main>
+<script src="guide.js"></script><script src="interface.js"></script>
+<script src="frames.js"></script><script src="places.js"></script><script src="records.js"></script><script src="cinema.js"></script><script src="strikes.js"></script><script src="audio.js"></script><script src="sound.js"></script><script src="fight.js"></script><script src="tourart.js"></script><script src="polishart.js"></script><script src="motion.js"></script><script src="campaign.js"></script><script src="arenas.js"></script><script src="tour.js"></script>
+<script src="scenery.js"></script><script src="actionart.js"></script><script src="ambientart.js"></script><script src="effects.js"></script><script src="ambient.js"></script><script src="screen.js"></script></html>
